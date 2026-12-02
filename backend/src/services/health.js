@@ -426,6 +426,21 @@ const CHECKS = [
       const tagOf = (c) =>
         c.status === 'expired' ? `已过期 ${Math.abs(c.daysLeft)} 天` : `剩余 ${c.daysLeft} 天`;
 
+      // 续签条件预检：这些站点能不能直接用文件验证续签。
+      // 缺 well-known 注入时，宝塔会直接拒绝（本轮 admin.koyca 的真实原因）。
+      // 只对临期/过期的站点各读一次配置 —— 正常态是 0~2 个，开销可忽略。
+      const acmeReady = new Map();
+      if (risky.length) {
+        const baota = baotaService.createClient();
+        for (const c of risky) {
+          // eslint-disable-next-line no-await-in-loop
+          const conf = await baota.getNginxConfig(c.siteName).catch(() => null);
+          acmeReady.set(c.siteName, /\.well-known/.test(String(conf?.content || '')));
+        }
+      }
+      const notReadyCount = [...acmeReady.values()].filter((ok) => !ok).length;
+      const fixTag = (name) => (acmeReady.get(name) === false ? ' · 配置待修复' : '');
+
       // 已过期优先，其次 7 天内到期；同一个站点只出现一次
       const urgentMap = new Map();
       for (const c of [...ownUrgent, ...foreignExpired]) urgentMap.set(c.siteName, c);
@@ -433,16 +448,20 @@ const CHECKS = [
 
       return {
         severity,
-        summary,
+        summary: `${summary}${
+          notReadyCount
+            ? `；其中 ${notReadyCount} 个站点缺少 ACME 验证配置（续签时会自动补齐）`
+            : ''
+        }`,
         items: [
           ...own.map((c) => ({
             name: c.siteName,
-            tag: tagOf(c),
+            tag: `${tagOf(c)}${fixTag(c.siteName)}`,
             level: c.status === 'expired' || c.daysLeft <= 7 ? 'critical' : 'warning',
           })),
           ...foreign.map((c) => ({
             name: c.siteName,
-            tag: `${tagOf(c)} · ${FOREIGN_TAG}`,
+            tag: `${tagOf(c)} · ${FOREIGN_TAG}${fixTag(c.siteName)}`,
             level: c.status === 'expired' ? 'critical' : 'info',
           })),
         ],

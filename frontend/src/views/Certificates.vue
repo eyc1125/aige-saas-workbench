@@ -264,6 +264,11 @@
           </el-descriptions-item>
           <el-descriptions-item label="状态">{{ statusText(detail) }}</el-descriptions-item>
           <el-descriptions-item label="签发机构">{{ detail.issuer || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="证书覆盖" :span="2">
+            <span class="mono">{{
+              (detail.san && detail.san.length ? detail.san : detail.domains).join('、')
+            }}</span>
+          </el-descriptions-item>
           <el-descriptions-item label="生效时间">{{
             formatDate(detail.validFrom)
           }}</el-descriptions-item>

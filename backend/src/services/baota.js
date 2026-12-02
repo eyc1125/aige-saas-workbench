@@ -1102,8 +1102,15 @@ ${proxyBlock}
         const issuerCn =
           /CN=([^,\n]+)/.exec(cert.issuer.replace(/\n/g, ' '))?.[1]?.trim() || cert.issuer;
 
+        // 证书实际覆盖的域名（SAN）—— 排查「证书没覆盖某个子域名」时最直接的证据
+        const san = String(cert.subjectAltName || '')
+          .split(',')
+          .map((s) => s.trim().replace(/^DNS:/i, ''))
+          .filter(Boolean);
+
         return {
           issuer: issuerCn,
+          san,
           validFrom: validFrom.toISOString(),
           validTo: validTo.toISOString(),
           validToText: validTo.toLocaleString('zh-CN'),
