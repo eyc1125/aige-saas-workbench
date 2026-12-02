@@ -19,6 +19,7 @@ const cloudflareService = require('../services/cloudflare');
 const dockerService = require('../services/docker');
 const deployService = require('../services/deploy');
 const healthService = require('../services/health');
+const certRenew = require('../services/certRenew');
 const githubService = require('../services/github');
 const pgyerService = require('../services/pgyer');
 const fileUpload = require('../services/fileUpload');
@@ -1156,8 +1157,9 @@ const TOOL_HANDLERS = {
         : site.domains.length
           ? site.domains
           : [site.name];
-    const result = await baota.applyLetsEncrypt({ siteName: site.name, domains: list });
-    return ok(result, `证书申请已提交（覆盖：${list.join(', ')}），通常 10-60 秒完成签发`);
+    // 走「续签闭环」：配置类失败自动修 ACME 配置并重试，签发后自动部署到站点并 reload
+    const result = await certRenew.renewSite(site.name, { domains: list });
+    return ok(result, result.message || `证书已重新签发（覆盖：${list.join(', ')}）`);
   },
 
   /** 6. 域名区域列表 */

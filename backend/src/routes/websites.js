@@ -25,6 +25,7 @@ const { success, paginated } = require('../utils/response');
 const { badRequest, notFound } = require('../utils/errors');
 const { writeLog, clientIp } = require('../utils/logger');
 const baotaService = require('../services/baota');
+const certRenew = require('../services/certRenew');
 const siteSnapshots = require('../services/siteSnapshots');
 
 const router = express.Router();
@@ -102,14 +103,13 @@ router.post(
     if (!sites.length) throw badRequest('请提供要续签的站点列表');
     if (sites.length > 10) throw badRequest('一次最多续签 10 个站点，请分批执行');
 
-    const baota = baotaService.createClient();
     const results = [];
 
     for (const siteName of sites) {
       try {
         // eslint-disable-next-line no-await-in-loop
-        const r = await baota.applyLetsEncrypt({ siteName });
-        results.push({ siteName, ok: true, message: r.message || '证书已重新签发' });
+        const r = await certRenew.renewSite(siteName);
+        results.push({ siteName, ok: true, message: r.message });
       } catch (err) {
         results.push({ siteName, ok: false, message: err.message });
       }
@@ -262,7 +262,7 @@ router.post(
           : site.domains.length
             ? site.domains
             : [siteName];
-      result = await baota.applyLetsEncrypt({ siteName, domains: domainList });
+      result = await certRenew.renewSite(siteName, { domains: domainList });
     }
 
     writeLog({

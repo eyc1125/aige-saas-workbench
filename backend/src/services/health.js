@@ -23,6 +23,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../db');
 const settings = require('./settings');
 const baotaService = require('./baota');
+const certRenew = require('./certRenew');
 const cloudflareService = require('./cloudflare');
 const dockerService = require('./docker');
 const notify = require('./notify');
@@ -438,12 +439,11 @@ const CHECKS = [
       };
     },
     async apply(payload) {
-      const baota = baotaService.createClient();
       const results = [];
       for (const siteName of payload.sites) {
         try {
           // eslint-disable-next-line no-await-in-loop
-          const r = await baota.applyLetsEncrypt({ siteName });
+          const r = await certRenew.renewSite(siteName);
           results.push({ siteName, ok: true, message: r.message || '已重新签发' });
         } catch (err) {
           results.push({ siteName, ok: false, message: err.message });
@@ -498,12 +498,11 @@ const CHECKS = [
       };
     },
     async apply(payload) {
-      const baota = baotaService.createClient();
       const results = [];
       for (const siteName of payload.sites) {
         try {
           // eslint-disable-next-line no-await-in-loop
-          const r = await baota.applyLetsEncrypt({ siteName });
+          const r = await certRenew.renewSite(siteName);
           results.push({ siteName, ok: true, message: r.message || '已提交签发' });
         } catch (err) {
           results.push({ siteName, ok: false, message: err.message });
@@ -851,12 +850,11 @@ const CHECKS = [
       };
     },
     async apply(payload) {
-      const baota = baotaService.createClient();
       const results = [];
       for (const siteName of payload.sites) {
         try {
           // eslint-disable-next-line no-await-in-loop
-          const r = await baota.applyLetsEncrypt({ siteName });
+          const r = await certRenew.renewSite(siteName);
           results.push({ siteName, ok: true, message: r.message || '已重新签发' });
         } catch (err) {
           results.push({ siteName, ok: false, message: err.message });

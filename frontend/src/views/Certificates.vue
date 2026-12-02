@@ -434,10 +434,28 @@ const renewingSite = ref('');
 
 async function runRenew(sites) {
   const data = await websiteApi.renewSsl(sites);
-  const failed = (data.results || []).filter((r) => !r.ok);
+  const results = data.results || [];
+  const failed = results.filter((r) => !r.ok);
+  const repaired = results.filter((r) => r.ok && /自动|已部署/.test(r.message || ''));
+
   if (failed.length) {
-    ElMessage.warning(
-      `续签完成：成功 ${data.okCount} 个，失败 ${failed.length} 个（${failed.map((f) => f.siteName).join('、')}）`
+    // ⛔ 只报「哪几个失败」等于没说 —— 必须把真实原因一起摊开：
+    //    是「配置不支持文件验证」「强制 HTTPS 不能用文件验证」，还是 DNS 没指过来。
+    const detail = failed
+      .map((f) => `· ${f.siteName}\n  ${f.message || '（没有返回原因）'}`)
+      .join('\n\n');
+    await ElMessageBox.alert(
+      `成功 ${data.okCount} 个，失败 ${failed.length} 个。\n\n${detail}`,
+      '续签结果',
+      { confirmButtonText: '知道了', type: 'warning', customClass: 'renew-result-box' }
+    );
+  } else if (repaired.length) {
+    const detail = repaired.map((r) => `· ${r.siteName}\n  ${r.message}`).join('\n\n');
+    ElMessage.success(`续签完成：${data.okCount} 个证书已重新签发`);
+    await ElMessageBox.alert(
+      `以下站点在续签过程中由工作台自动处理了配置：\n\n${detail}`,
+      '续签完成',
+      { confirmButtonText: '知道了', type: 'success', customClass: 'renew-result-box' }
     );
   } else {
     ElMessage.success(`续签完成：${data.okCount} 个证书已重新签发`);
@@ -795,5 +813,18 @@ onMounted(load);
   white-space: pre-line;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+
+/* 续签结果框：失败原因是多行文本（站点 + 宝塔原话），同样要保留换行 */
+.renew-result-box {
+  width: 560px;
+  max-width: 92vw;
+}
+.renew-result-box .el-message-box__message p {
+  white-space: pre-line;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  max-height: 46vh;
+  overflow-y: auto;
 }
 </style>
