@@ -394,22 +394,37 @@ const CHECKS = [
       const ownExpired = own.filter((c) => c.status === 'expired');
       // 已过期 + 7 天内到期的，才算「必须马上动手」
       const ownUrgent = own.filter((c) => c.status === 'expired' || c.daysLeft <= 7);
+      // ⛔ 其他项目的「已过期」同样会让访客看到「不安全」，必须报红；
+      //    但**不参与自动自愈**（避免半夜自动改别人的站点），只提供手动续签按钮。
+      const foreignExpired = foreign.filter((c) => c.status === 'expired');
 
-      const severity = ownExpired.length
-        ? 'critical'
+      const severity =
+        ownExpired.length || foreignExpired.length
+          ? 'critical'
+          : own.length
+            ? 'warning'
+            : foreign.length
+              ? 'info'
+              : 'ok';
+
+      const expiredCount = ownExpired.length + foreignExpired.length;
+      const summary = expiredCount
+        ? `${expiredCount} 个证书已过期（本项目 ${ownExpired.length} / 其他项目 ${foreignExpired.length}），HTTPS 已失效，需立即续签`
         : own.length
-          ? 'warning'
+          ? `${own.length} 个本项目证书 15 天内到期${
+              foreign.length ? `；另有 ${foreign.length} 个其他项目站点临期（仅报告）` : ''
+            }`
           : foreign.length
-            ? 'info'
-            : 'ok';
-      const summary = own.length
-        ? `${own.length} 个本项目证书 15 天内到期${foreign.length ? `；另有 ${foreign.length} 个其他项目站点临期（仅报告）` : ''}`
-        : foreign.length
-          ? `本项目证书全部正常；另有 ${foreign.length} 个其他项目站点证书临期，仅报告`
-          : `全部 ${data.withCert} 个证书状态正常`;
+            ? `本项目证书全部正常；另有 ${foreign.length} 个其他项目站点证书临期，仅报告`
+            : `全部 ${data.withCert} 个证书状态正常`;
 
       const tagOf = (c) =>
         c.status === 'expired' ? `已过期 ${Math.abs(c.daysLeft)} 天` : `剩余 ${c.daysLeft} 天`;
+
+      // 已过期优先，其次 7 天内到期；同一个站点只出现一次
+      const urgentMap = new Map();
+      for (const c of [...ownUrgent, ...foreignExpired]) urgentMap.set(c.siteName, c);
+      const fixList = [...urgentMap.keys()].slice(0, 10);
 
       return {
         severity,
@@ -423,17 +438,19 @@ const CHECKS = [
           ...foreign.map((c) => ({
             name: c.siteName,
             tag: `${tagOf(c)} · ${FOREIGN_TAG}`,
-            level: 'info',
+            level: c.status === 'expired' ? 'critical' : 'info',
           })),
         ],
-        fix: ownUrgent.length
+        fix: fixList.length
           ? {
-              label: `立即续签 ${ownUrgent.length} 个`,
-              description:
-                '只对本项目自己的站点重新签发 Let’s Encrypt 证书（逐个串行执行）；其他项目的站点不在处理范围内',
-              risk: 'low',
-              auto: true,
-              payload: { sites: ownUrgent.slice(0, 10).map((c) => c.siteName) },
+              label: `立即续签 ${fixList.length} 个`,
+              description: foreignExpired.length
+                ? '包含其他项目名下的已过期站点；会逐个签发，并自动补齐必需的 ACME 验证配置'
+                : '对本项目站点逐个重新签发，并自动补齐必需的 ACME 验证配置',
+              risk: foreignExpired.length ? 'medium' : 'low',
+              // 有别人的站点就不参与自动自愈，只留手动按钮
+              auto: foreignExpired.length === 0,
+              payload: { sites: fixList },
             }
           : null,
       };
