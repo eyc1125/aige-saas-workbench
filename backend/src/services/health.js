@@ -386,8 +386,13 @@ const CHECKS = [
     async inspect() {
       const data = await listSslCertsShared();
       // 只看真的临期的（ok 的不进列表，否则 13 个站点全列出来没人看）
+      // ⛔ IP 型站点排除：Let's Encrypt 不给纯 IP 签证书，宝塔只能挂 6 天的临时证书，
+      //    永远"剩余 6 天"——留在列表里就是一条永远不会消失的噪音。
       const risky = data.certs.filter(
-        (c) => c.hasCert && (c.status === 'expired' || c.status === 'expiring')
+        (c) =>
+          c.hasCert &&
+          !looksLikeIp(c.siteName) &&
+          (c.status === 'expired' || c.status === 'expiring')
       );
       const { own, foreign } = splitByOwnership(risky);
 
