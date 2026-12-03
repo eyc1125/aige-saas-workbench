@@ -21,14 +21,14 @@
     "check": "npm run format:check && npm run lint && npm run check:guards && npm run check:deploy && npm run check:sign && npm run check:scope && npm run check:perm && npm run check:totp && npm run check:autoheal"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.3",
+    "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.12.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-n": "^18.4.1",
-    "eslint-plugin-vue": "^10.11.1",
-    "globals": "^17.13.0",
-    "prettier": "^3.9.9"
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-n": "^18.6.0",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1"
   }
 }
